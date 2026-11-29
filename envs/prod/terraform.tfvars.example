@@ -8,7 +8,7 @@ hosted_zone_id = ""
 enable_https = false
 
 # 이미지 버킷 CORS 허용 주소입니다. 프론트 주소가 바뀌면 함께 바꿉니다.
-browser_origins = ["https://stockdrop-app.vercel.app", "http://localhost:5173"]
+browser_origins = ["https://stockdrop-app.vercel.app", "https://stockdrop.cloud", "http://localhost:5173"]
 
 # CloudWatch 알람 메일입니다. 적용 후 각 주소로 온 확인 메일을 승인해야 받습니다.
 alert_emails = []

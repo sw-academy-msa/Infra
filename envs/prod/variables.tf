@@ -53,7 +53,7 @@ variable "internal_domain" {
 variable "browser_origins" {
   description = "이미지 버킷 CORS에 허용할 프론트 주소입니다. presigned URL 업로드·열람에 씁니다."
   type        = list(string)
-  default     = ["https://stockdrop-app.vercel.app", "http://localhost:5173"]
+  default     = ["https://stockdrop-app.vercel.app", "https://stockdrop.cloud", "http://localhost:5173"]
 }
 
 variable "enable_https" {
