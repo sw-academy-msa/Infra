@@ -25,7 +25,7 @@ param(
     [string]$ParameterPath = '/stockdrop/prod',
     [string]$Name = 'stockdrop-prod',
     [string]$Domain = 'stockdrop.cloud',
-    [string]$FrontendOrigins = 'https://stockdrop-app.vercel.app',
+    [string]$FrontendOrigins = 'https://stockdrop-app.vercel.app,https://stockdrop.cloud',
     [string]$EnvRoot,
     [string]$TerraformOutput,
     [switch]$DryRun

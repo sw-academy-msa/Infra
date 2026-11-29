@@ -40,7 +40,7 @@ Remove-Item .\tf-output.json
 | `JWT_ISSUER` | `https://api.stockdrop.cloud`. Account가 발급하고 모든 서비스가 같은 값으로 검증합니다. |
 | `JWT_AUDIENCE` | `stockdrop-api` |
 | `ACCOUNT_JWKS_URI` | `https://api.stockdrop.cloud/.well-known/jwks.json`. Gateway가 Account로 전달하는 고정 주소입니다. |
-| `APP_ALLOWED_ORIGINS` | `https://stockdrop-app.vercel.app` (프론트 주소가 더 있으면 쉼표로 추가). Account, Gateway, PurchaseGateway가 씁니다. |
+| `APP_ALLOWED_ORIGINS` | `https://stockdrop-app.vercel.app,https://stockdrop.cloud`. 쉼표를 포함한 한 문자열로 저장하며 Account, Gateway, PurchaseGateway가 목록으로 읽습니다. |
 | `MONITORING_SCRAPE_TOKEN` **S** | 32자 이상 임의 문자열. 모니터링 EC2의 `secrets/scrape-token`과 같은 값입니다. |
 | `MONITORING_OUTBOX_ENABLED` | `true` (Outbox가 없는 서비스는 무시합니다) |
 | `ORDER_SERVICE_SUBJECT` | Order가 다른 서비스를 호출할 때의 주체 이름. Account, ProductCommand, OrderCommand가 같은 값을 씁니다. |
@@ -198,7 +198,25 @@ GA 추천(`AI_GA_ENABLED`, `GA_BIGQUERY_*`)과 개인화(`AI_PERSONALIZATION_ENA
 | `notification-service/NOTIFICATION_MEMBERSHIP_CONSUMER_ENABLED` | `false`. 회원제 알림 소비 |
 | `order-command-service/MEMBERSHIP_SHIPPING_ENABLED` | `false`. 회원 배송비 할인. 마지막에 켭니다. |
 
-금액, 약관 버전, redirect 주소(`MEMBERSHIP_AMOUNT`, `MEMBERSHIP_PLAN_VERSION`, `MEMBERSHIP_TERMS_VERSION`, `MEMBERSHIP_SUCCESS_URL`, `MEMBERSHIP_FAIL_URL`)는 코드 기본값(4900원, `monthly-v1`, `recurring-v1`, `https://stockdrop-app.vercel.app/#/membership/billing/success|fail`, 프론트 HashRouter 경로)을 쓰므로 넣지 않습니다. redirect는 코드의 허용 목록과 다르면 기동하지 않습니다.
+금액과 약관 버전(`MEMBERSHIP_AMOUNT`, `MEMBERSHIP_PLAN_VERSION`, `MEMBERSHIP_TERMS_VERSION`)은 코드 기본값(4900원, `monthly-v1`, `recurring-v1`)을 유지합니다. redirect는 기존 Vercel 주소가 기본값입니다. Payment는 같은 경로의 `https://stockdrop.cloud`도 허용하며 멤버십 성공과 실패 호스트가 다르면 기동하지 않습니다.
+
+### 프론트 도메인 전환
+
+아래 경로는 모두 `/stockdrop/prod/` 아래의 `String`입니다. 도메인 연결 전에는 공통 Origin만 두 주소로 허용하고, 네 귀환 주소는 미설정 상태로 기존 Vercel 기본값을 유지합니다. `put-parameters.ps1`은 귀환 주소를 자동으로 넣거나 바꾸지 않습니다.
+
+| 경로 | 전환 때 넣을 값 |
+|---|---|
+| `shared/APP_ALLOWED_ORIGINS` | `https://stockdrop-app.vercel.app,https://stockdrop.cloud` |
+| `payment-service/PAYMENT_ADVERTISING_SUCCESS_URL` | `https://stockdrop.cloud/#/seller/advertising/toss/success` |
+| `payment-service/PAYMENT_ADVERTISING_FAIL_URL` | `https://stockdrop.cloud/#/seller/advertising/toss/fail` |
+| `payment-service/MEMBERSHIP_SUCCESS_URL` | `https://stockdrop.cloud/#/membership/billing/success` |
+| `payment-service/MEMBERSHIP_FAIL_URL` | `https://stockdrop.cloud/#/membership/billing/fail` |
+
+`stockdrop-deploy`는 shared와 서비스별 SSM 경로를 읽어 env 파일을 만들고 Compose의 `env_file`로 전달합니다. 새 광고 변수도 별도 허용 목록 없이 전달됩니다. 서비스별 `APP_ALLOWED_ORIGINS`가 있으면 shared보다 우선하므로 두 주소를 모두 넣어야 합니다.
+
+순서: 두 Origin을 허용하고 Account, Gateway, PurchaseGateway에 반영 → 이미지 버킷의 `browser_origins`에도 두 주소 허용 → Vercel 도메인 연결과 HTTPS, 로그인, CSRF, 이미지 업로드 확인 → Payment의 네 귀환 주소를 함께 전환하고 컨테이너 재생성 → 광고 결제와 멤버십 귀환 확인. 기존 주소는 계속 허용합니다. 실제 `terraform.tfvars`가 `browser_origins`를 덮어쓰면 기본값 추가만으로 버킷 CORS가 바뀌지 않으므로 적용 담당자가 기존 목록에 새 주소를 더해야 합니다. 이번 변경에서는 DNS, SSM, 버킷과 운영 컨테이너를 변경하지 않습니다.
+
+되돌릴 때는 네 귀환 주소의 호스트를 모두 `stockdrop-app.vercel.app`으로 바꾸거나 네 변수를 제거하고 Payment 컨테이너를 재생성합니다. Origin과 버킷 CORS의 두 주소 허용은 유지합니다. 각 귀환 경로와 fragment는 그대로 둡니다.
 
 전제: 시연 목적으로 테스트 키(test_)만 허용해 운영에서 켭니다. 현재 Payment 코드는 test_ 빌링 키만 허용하며 테스트 키 결제는 실제로 청구되지 않습니다. 켜기 전에 `TOSS_BILLING_SECRET_KEY`가 test_로 시작하는지 값을 출력하지 않고 확인합니다. 실결제는 계약과 live 키 지원 코드 변경, 별도 승인 뒤에 합니다.
 
