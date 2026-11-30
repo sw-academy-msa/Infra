@@ -154,6 +154,23 @@ Kafka 데이터 EBS도 같은 방식입니다(백업 없음: 조회 모델은 Ou
 
 query 기동 직후에는 query 네 서비스의 등록을 해제하고 drain한 다음 query ASG만 축소/제거합니다. general에서 제거한 후에는 한 대씩 이전 release/config로 네 서비스를 복구하고 readiness/UP 확인 후 query를 제외합니다. 한꺼번에 general로 복구하면 메모리가 다시 부족해질 수 있습니다. core 메모리는 기존 compose와 pool 설정을 백업한 버전으로 한 노드씩 복원하며 ENI는 건드리지 않습니다. LT 번호를 되돌리는 것만으로 기존 인스턴스가 복구되지는 않습니다. purchase는 refresh를 취소하고 이전 LT로 설정한 뒤 동일한 min healthy 기준으로 한 대씩 복구합니다. 운영 DB 데이터나 스키마는 수정하지 않습니다.
 
+<<<<<<< HEAD
+## Monitoring Slack
+
+`hosts/deploy.ps1`은 `hosts/monitoring/` 파일을 `/opt/stockdrop/monitoring/`에 복사하고 start.sh를 실행합니다. Infra main 머지만으로 서버에 복사된 스크립트가 바뀌지 않으므로 최신 main을 받은 후 저장소 루트에서 다시 배포해야 합니다.
+
+```powershell
+.\hosts\deploy.ps1 -Role monitoring -Name stockdrop-prod -Region ap-northeast-2 -ParameterPath /stockdrop/prod
+```
+
+켜기: 승인된 비밀값 입력 절차로 `/stockdrop/prod/monitoring/SLACK_WEBHOOK_URL` SecureString을 저장한 뒤 위 명령을 실행합니다. URL을 명령행 인자, 로그, Git에 넣지 않습니다. URL 검사 후 `repo/secrets/alertmanager/slack-webhook-url`에 UID/GID 65534, 권한 400으로 저장하고 `alertmanager.slack.yml`을 선택합니다.
+
+끄기 및 Slack 전환 되돌리기: 해당 파라미터를 삭제하고 같은 명령을 실행합니다. ParameterNotFound일 때만 남은 webhook 파일을 지우고 기존 `alertmanager.yml`을 선택합니다. 빈 값, 형식 오류, 권한 오류는 실행 실패이며 파라미터 또는 권한을 수정하고 재실행합니다.
+
+모든 compose 호출은 같은 설정 이름을 받으며 실행 전에 amtool로 검사합니다. 선택이 바뀌면 Alertmanager 컨테이너만 재생성됩니다. Prometheus와 Grafana는 재시작하지 않으며 Prometheus 설정은 기존 SIGHUP으로 다시 읽습니다. 서버에 복사된 새 start.sh는 Monitoring CD 실행 시에도 현재 SSM 값을 읽습니다.
+
+스크립트 자체를 되돌릴 때는 먼저 현재 스크립트로 Slack을 끈 후 이전 Infra 커밋을 체크아웃하고 위 명령으로 파일을 다시 복사합니다.
+=======
 ## CloudWatch 복구 알림과 Slack
 
 운영 CloudWatch 알람 28개(Redis 끔)는 ALARM과 OK 전환을 같은 SNS 주제로 알립니다. Redis를 켜면 추가 알람 7개도 같은 주제로 알립니다. system_check의 EC2 recover는 ALARM 동작에만 있고, ok_actions에는 SNS만 둡니다. Auto Scaling이 관리하는 TargetTracking 알람은 이 설정 대상이 아닙니다.
@@ -161,3 +178,4 @@ query 기동 직후에는 query 네 서비스의 등록을 해제하고 drain한
 OK 전환은 ALARM뿐 아니라 INSUFFICIENT_DATA에서도 발생하므로, 장애가 없었어도 복구 메시지가 올 수 있습니다. [CloudWatch 알람 상태 전환과 동작](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html)을 참고합니다.
 
 Slack 연결은 AWS에서 직접 만든 Amazon Q Developer in chat applications 설정 `stockdrop-prod-alerts`가 이 SNS 주제를 구독합니다. 로깅은 꺼져 있고 읽기 전용 역할을 사용합니다. 이 연결은 Terraform으로 생성한 리소스가 아닙니다.
+>>>>>>> origin/main

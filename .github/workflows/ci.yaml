@@ -41,6 +41,8 @@ jobs:
         run: |
           find hosts modules -name '*.sh' -print0 | xargs -0 -n1 bash -n
           find hosts modules -name '*.sh' -print0 | xargs -0 shellcheck -S warning
+      - name: Monitoring Slack startup tests
+        run: bash scripts/tests/test-monitoring-start.sh
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"

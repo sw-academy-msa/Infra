@@ -262,3 +262,9 @@ Command DB의 `DB_USERNAME`은 product-command-service가 `product`, order-comma
 서비스 SSM 경로와 release 경로는 이동 전후 동일합니다. eureka_hosts를 공유하고 query의 eureka_enis는 빈 목록입니다. `ACCOUNT_JWKS_URI`나 Eureka 주소가 localhost 또는 이전 인스턴스 IP를 가리키는 override는 이동 전에 비밀값을 출력하지 않는 검사로 확인합니다. 메모리 변경은 user_data와 LT 버전을 바꾸지만 기존 컨테이너 상한을 바꾸지는 않습니다. general의 automatic_instance_refresh=false이므로 별도 승인한 유지보수가 필요합니다.
 
 쿠폰 단계 파라미터 이름과 기본 false 및 배포 순서는 [coupon-rollout.md](coupon-rollout.md)를 따릅니다.
+
+## Monitoring Slack 선택 값
+
+`/stockdrop/prod/monitoring/SLACK_WEBHOOK_URL`은 선택적인 `SecureString`입니다. 사용자 지정 `ParameterPath`이면 그 접두사 아래 `monitoring/SLACK_WEBHOOK_URL`을 사용합니다. Slack Incoming Webhook URL만 허용하고 값은 출력하지 않습니다. 기존 `/monitoring/*` IAM 읽기 권한을 사용합니다.
+
+승인된 비밀값 입력 절차로 파라미터를 저장하면 켜고 삭제하면 끕니다. 빈 값이나 잘못된 값은 끄는 방법이 아니며 실행을 실패시킵니다. 권한 오류 등 다른 SSM 오류도 실패합니다. 저장 또는 삭제 후 [운영 절차](operations.md#monitoring-slack)의 배포 명령으로 적용합니다. Infra의 start.sh는 서버에 복사되는 파일이므로 변경 시 `hosts/deploy.ps1 -Role monitoring`으로 다시 올려야 합니다.

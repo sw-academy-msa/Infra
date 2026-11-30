@@ -43,6 +43,33 @@ chown 65534:65534 repo/secrets/scrape-token && chmod 400 repo/secrets/scrape-tok
 chown 472:472 repo/secrets/grafana-password && chmod 400 repo/secrets/grafana-password
 chmod 755 repo/secrets repo/secrets/alertmanager
 
+# Only ParameterNotFound disables Slack; never print AWS diagnostics or the value.
+ALERTMANAGER_CONFIG_NAME=alertmanager.yml
+ssm_error=$(mktemp)
+if webhook=$(aws ssm get-parameter --region "$AWS_REGION" \
+  --name "$PREFIX/monitoring/SLACK_WEBHOOK_URL" --with-decryption \
+  --query Parameter.Value --output text 2>"$ssm_error"); then
+  rm -f "$ssm_error"
+  # Match Enable-SlackAlerting.ps1: HTTPS, default port, host and three path parts.
+  webhook="${webhook#"${webhook%%[![:space:]]*}"}"
+  webhook="${webhook%"${webhook##*[![:space:]]}"}"
+  if [[ ! ${webhook,,} =~ ^https://hooks\.slack\.com(:443)?/services/[a-z0-9_-]+/[a-z0-9_-]+/[a-z0-9_-]+$ ]]; then
+    echo 'Invalid Slack webhook (value withheld)' >&2
+    exit 1
+  fi
+  printf '%s' "$webhook" > repo/secrets/alertmanager/slack-webhook-url
+  unset webhook
+  chown 65534:65534 repo/secrets/alertmanager/slack-webhook-url
+  chmod 400 repo/secrets/alertmanager/slack-webhook-url
+  ALERTMANAGER_CONFIG_NAME=alertmanager.slack.yml
+elif grep -q 'An error occurred (ParameterNotFound) when calling the GetParameter operation:' "$ssm_error"; then
+  rm -f "$ssm_error" repo/secrets/alertmanager/slack-webhook-url
+else
+  rm -f "$ssm_error"
+  echo 'Slack webhook SSM lookup failed (value withheld)' >&2
+  exit 1
+fi
+
 # 고정 주소 수집 대상입니다. 서비스 EC2는 Prometheus가 태그로 직접 찾습니다.
 umask 022
 mkdir -p targets
@@ -56,8 +83,15 @@ chown 65534:65534 /data/prometheus /data/alertmanager
 chown 472:472 /data/grafana
 
 compose() {
-  KAFKA_BOOTSTRAP="$KAFKA" docker compose -p stockdrop-monitoring \
+  ALERTMANAGER_CONFIG_NAME="$ALERTMANAGER_CONFIG_NAME" KAFKA_BOOTSTRAP="$KAFKA" docker compose -p stockdrop-monitoring \
     -f repo/compose.yaml -f repo/compose.prod.yaml -f compose.override.yaml "$@"
+}
+# Suppress validation diagnostics to keep secret values out of logs.
+docker run --rm --entrypoint /bin/amtool \
+  -v "$PWD/repo/alertmanager:/work:ro" \
+  -v "$PWD/repo/secrets/alertmanager:/run/secrets/alertmanager:ro" \
+  prom/alertmanager:v0.28.1 check-config "/work/$ALERTMANAGER_CONFIG_NAME" >/dev/null 2>&1 || {
+  echo 'Alertmanager config validation failed (value withheld)' >&2; exit 1;
 }
 compose config --quiet
 compose up -d --wait --remove-orphans
