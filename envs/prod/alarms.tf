@@ -1,3 +1,4 @@
+# OK 전환은 INSUFFICIENT_DATA에서도 발생하여 복구 메시지가 올 수 있습니다.
 # ---------- CloudWatch 알람 ----------
 # AWS가 기본으로 주는 지표(EC2·ALB·RDS·Redis·Lambda)만 여기서 봅니다. 메모리·디스크·Kafka 지연·PostgreSQL 잠금·
 # Outbox·Saga는 CloudWatch 기본 지표에 없으므로 Prometheus(Monitoring 레포) 경보가 맡습니다.
@@ -44,6 +45,7 @@ resource "aws_cloudwatch_metric_alarm" "system_check" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   alarm_actions       = concat(local.alarm_actions, ["arn:aws:automate:${var.region}:ec2:recover"])
+  ok_actions          = local.alarm_actions
 }
 
 resource "aws_cloudwatch_metric_alarm" "instance_check" {
@@ -59,6 +61,7 @@ resource "aws_cloudwatch_metric_alarm" "instance_check" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 resource "aws_cloudwatch_metric_alarm" "cpu" {
@@ -74,6 +77,7 @@ resource "aws_cloudwatch_metric_alarm" "cpu" {
   threshold           = 80
   comparison_operator = "GreaterThanThreshold"
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 # t4g는 크레딧이 바닥나면 기본 성능으로 묶입니다. 기본 무제한(unlimited) 모드면 추가 요금이 붙습니다.
@@ -90,6 +94,7 @@ resource "aws_cloudwatch_metric_alarm" "cpu_credit" {
   threshold           = 30
   comparison_operator = "LessThanThreshold"
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 # ---------- ALB ----------
@@ -106,6 +111,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 resource "aws_cloudwatch_metric_alarm" "target_5xx" {
@@ -122,6 +128,7 @@ resource "aws_cloudwatch_metric_alarm" "target_5xx" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 resource "aws_cloudwatch_metric_alarm" "target_latency" {
@@ -138,6 +145,7 @@ resource "aws_cloudwatch_metric_alarm" "target_latency" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 resource "aws_cloudwatch_metric_alarm" "healthy_hosts" {
@@ -154,6 +162,7 @@ resource "aws_cloudwatch_metric_alarm" "healthy_hosts" {
   comparison_operator = "LessThanThreshold"
   treat_missing_data  = "breaching"
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 # ---------- RDS ----------
@@ -186,6 +195,7 @@ resource "aws_cloudwatch_metric_alarm" "rds" {
   threshold           = each.value.threshold
   comparison_operator = each.value.op
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 # ---------- Redis ----------
@@ -208,6 +218,7 @@ resource "aws_cloudwatch_metric_alarm" "redis" {
   comparison_operator = each.value.alarm.op
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 # Replica가 Primary를 따라가지 못하면 장애 전환 때 최근 캐시가 사라질 수 있습니다.
@@ -225,6 +236,7 @@ resource "aws_cloudwatch_metric_alarm" "redis_replication_lag" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
+  ok_actions          = local.alarm_actions
 }
 
 output "alerts_topic_arn" {

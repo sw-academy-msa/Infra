@@ -1,3 +1,4 @@
+# OK 전환은 INSUFFICIENT_DATA에서도 발생하여 복구 메시지가 올 수 있습니다.
 # Kafka EC2가 stopped가 되면 EventBridge → Lambda가 다시 시작합니다.
 # 유지보수로 일부러 멈출 때는 인스턴스에 AutoRestart=false 태그를 먼저 붙입니다(docs/operations.md).
 # Lambda는 EC2 API만 부르므로 VPC에 넣지 않습니다. NAT 장애와 상관없이 동작합니다.
@@ -145,6 +146,7 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = [var.alarm_topic_arn]
+  ok_actions          = [var.alarm_topic_arn]
 }
 
 output "function_name" {
