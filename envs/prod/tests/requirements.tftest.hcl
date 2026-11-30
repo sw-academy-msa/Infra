@@ -47,6 +47,40 @@ variables {
 run "plan" {
   command = plan
 
+  # 운영 알람 28개 중 루트의 27개를 검사합니다. EC2 recover는 OK 동작에서 제외합니다.
+  override_resource {
+    override_during = plan
+    target          = aws_sns_topic.alerts
+    values          = { arn = "arn:aws:sns:ap-northeast-2:000000000000:test-alerts" }
+  }
+  assert {
+    condition = (
+      length(concat(
+        values(aws_cloudwatch_metric_alarm.system_check),
+        values(aws_cloudwatch_metric_alarm.instance_check),
+        values(aws_cloudwatch_metric_alarm.cpu),
+        values(aws_cloudwatch_metric_alarm.cpu_credit),
+        [aws_cloudwatch_metric_alarm.alb_5xx],
+        values(aws_cloudwatch_metric_alarm.target_5xx),
+        values(aws_cloudwatch_metric_alarm.target_latency),
+        values(aws_cloudwatch_metric_alarm.healthy_hosts),
+        values(aws_cloudwatch_metric_alarm.rds)
+      )) == 27 &&
+      alltrue([for alarm in concat(
+        values(aws_cloudwatch_metric_alarm.system_check),
+        values(aws_cloudwatch_metric_alarm.instance_check),
+        values(aws_cloudwatch_metric_alarm.cpu),
+        values(aws_cloudwatch_metric_alarm.cpu_credit),
+        [aws_cloudwatch_metric_alarm.alb_5xx],
+        values(aws_cloudwatch_metric_alarm.target_5xx),
+        values(aws_cloudwatch_metric_alarm.target_latency),
+        values(aws_cloudwatch_metric_alarm.healthy_hosts),
+        values(aws_cloudwatch_metric_alarm.rds)
+      ) : alarm.ok_actions == toset([aws_sns_topic.alerts.arn])])
+    )
+    error_message = "운영 루트 알람 27개의 ok_actions는 공통 SNS 주제만 가져야 합니다."
+  }
+
   # 기본 정상 운영 EC2는 9대입니다: core(general) 2 + query 2 + 구매 2 + Kafka·Command DB·모니터링 3. (NAT 인스턴스는 별도)
   assert {
     condition     = module.general_pool.asg_name != "" && length(module.host) == 3
@@ -179,5 +213,44 @@ run "redis_is_multi_az_with_tls" {
   assert {
     condition     = aws_elasticache_user.default.access_string == "off -@all"
     error_message = "default 사용자는 꺼져 있어야 합니다."
+  }
+}
+
+run "kafka_restart_recovery_notification" {
+  command = plan
+  module {
+    source = "../../modules/kafka_restart"
+  }
+  variables {
+    name            = "test"
+    instance_id     = "i-00000000000000000"
+    alarm_topic_arn = "arn:aws:sns:ap-northeast-2:000000000000:test-alerts"
+  }
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.errors.ok_actions == toset([var.alarm_topic_arn])
+    error_message = "운영 알람 28번째인 Kafka 재기동 Lambda 알람도 SNS 주제만 복구 대상으로 가져야 합니다."
+  }
+}
+
+run "redis_recovery_notifications" {
+  command = plan
+  variables {
+    enable_redis = true
+  }
+  override_resource {
+    override_during = plan
+    target          = aws_sns_topic.alerts
+    values          = { arn = "arn:aws:sns:ap-northeast-2:000000000000:test-alerts" }
+  }
+  assert {
+    condition = (
+      length(aws_cloudwatch_metric_alarm.redis) == 6 &&
+      length(aws_cloudwatch_metric_alarm.redis_replication_lag) == 1 &&
+      alltrue([for alarm in concat(
+        values(aws_cloudwatch_metric_alarm.redis),
+        aws_cloudwatch_metric_alarm.redis_replication_lag
+      ) : alarm.ok_actions == toset([aws_sns_topic.alerts.arn])])
+    )
+    error_message = "Redis를 켜면 추가 알람 7개의 ok_actions도 공통 SNS 주제만 가져야 합니다."
   }
 }
